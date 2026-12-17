@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Types
+        run: mypy
+      - name: Tests
+        run: python -m pytest
+      - name: CLI smoke
+        run: |
+          dropout-table --help
+          dropout-table list-perturbations
+          dropout-table dropout --smoke --seeds 0,1 --n-samples 240 --n-bootstrap 40 --metric accuracy
+          dropout-table run \
+            --model synthetic-fusion \
+            --task landcover \
+            --perturb drop-sensor \
+            --n-samples 16 \
+            --n-bootstrap 20 \
+            --seed 0
+      - name: Build
+        run: python -m build
+      - name: Twine
+        run: twine check dist/*
